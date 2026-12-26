@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+data/
+results/
+*.h5
+*.npz
+*.parquet
+*.csv
+*.xlsx
+*.docx
+*.zip
