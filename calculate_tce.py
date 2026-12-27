@@ -1,9 +1,3 @@
-"""Telecoupled cropland expansion (TCE), manuscript equations 4–8.
-
-With no arguments, aggregate the supplied annual producer-by-destination
-matrices (equations 7–8). Use --gloria to solve equations 4–6 first.
-See README.md for the external GLORIA release 060 HDF5 layout.
-"""
 import argparse
 import csv
 import math
@@ -24,7 +18,6 @@ def read_matrix(path):
 
 
 def solve_shares(h, n_regions, n_sectors):
-    """Solve (I - DZ)S = DY in row blocks for building the dense system."""
     import numpy as np
     from scipy.linalg import lu_factor, lu_solve
     from scipy.sparse import csr_matrix
@@ -56,7 +49,6 @@ def solve_shares(h, n_regions, n_sectors):
 
 
 def calculate_matrix(root, year, area):
-    """Use the first 14 accounts of each 120-sector region for direct gains."""
     import h5py
     import numpy as np
     import pandas as pd
@@ -80,7 +72,6 @@ def calculate_matrix(root, year, area):
 
 
 def totals(matrix):
-    """The diagonal is domestic. Count every off-diagonal flow once."""
     n = len(matrix)
     if any(len(row) != n for row in matrix):
         raise ValueError("Expected a square area matrix")
@@ -99,7 +90,7 @@ def report(period, domestic, tce):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser()
     parser.add_argument("--gloria", type=Path, help="Root of external annual GLORIA HDF5 inputs")
     parser.add_argument("--year", type=int, choices=YEARS, help="Start year of a single interval")
     args = parser.parse_args()

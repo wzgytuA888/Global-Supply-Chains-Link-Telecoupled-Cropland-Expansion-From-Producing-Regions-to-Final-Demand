@@ -1,11 +1,3 @@
-"""Population-weighted Gini and income concentration indices (Figures 6 and S8).
-
-Python 3.11, numpy, pandas, openpyxl. No plotting or downloads.
-Run in the project tree or pass --root PATH. To use the processed review
-data alone, pass --benchmark-csv data/inequality/benchmark_regions.csv.
-The latter input already contains the common sample selected in Table S5.
-Use --out PATH to also save indices and cumulative curve coordinates.
-"""
 import argparse
 from pathlib import Path
 
@@ -25,12 +17,10 @@ def project_root():
 
 
 def common_sample(root):
-    """Positive population for 21 years and positive GDP per capita at all benchmarks."""
     source = root / "Section3.4/inputs"
     detail = pd.read_csv(root / "Section3.3/Results/地区年度明细.csv")
     classes = pd.read_csv(source / "regions.csv").set_index("gloria_iso3")
     macro = pd.read_excel(source / "macro.xlsx", sheet_name=1)
-    # Remove the duplicate historical Yemen entry and harmonize South Sudan.
     gd = macro.loc[macro.Lfd_Nr.ne(46), ["Region_acronyms", "年份", "人均GDP"]].copy()
     gd.columns = ["region", "year", "gdp_per_capita"]
     gd["region"] = gd.region.replace({"SSD": "SDS"})
@@ -68,9 +58,7 @@ def validate_panel(panel):
 
 
 def curve(sample, field, metric):
-    """Integrate the Lorenz or concentration curve from lowest to highest rank."""
     key = sample[field] / sample.population if metric == "Gini" else sample.gdp_per_capita
-    # Tied ranks enter the concentration curve as one population block.
     ranked = sample.groupby(key, sort=True)[["population", field]].sum()
     pop, area = ranked.population.to_numpy(float), ranked[field].to_numpy(float)
     if area.sum() <= 0:
@@ -79,7 +67,6 @@ def curve(sample, field, metric):
     x = np.r_[0., np.cumsum(weights)]
     y = np.r_[0., np.cumsum(area) / area.sum()]
     value = 1.0 - np.dot(np.diff(x), y[1:] + y[:-1])
-    # Independent check by pairwise differences or fractional population ranks.
     if metric == "Gini":
         pc = area / pop
         check = (weights @ np.abs(np.subtract.outer(pc, pc)) @ weights
@@ -111,7 +98,7 @@ def calculate(panel):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser()
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--root", type=Path, help="Project containing Section3.3 and Section3.4")
     source.add_argument("--benchmark-csv", type=Path, help="Preselected regional panel")

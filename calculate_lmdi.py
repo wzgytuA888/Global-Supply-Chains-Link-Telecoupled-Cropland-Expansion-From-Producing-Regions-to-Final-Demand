@@ -1,15 +1,3 @@
-"""Additive LMDI decomposition of cross-border cropland expansion in hectares.
-
-Default: Figure 5, four five-year changes, based on the annual sector flows.
-Use --step 1 for annual changes (needs Section3.2/Results for intervening\nyears) or --step 20 for a single endpoint comparison.
-For Figure S4 use --q-dir DIR (annual induced output) or --gloria DIR
-(prepared GLORIA 060 HDF5, as in calculate_tce.py). For the separate task
-of aggregating existing S4 contributions use --wdi-summary.
-Inputs are read only. Use --out DIR to save results as CSV.
-
-Python 3.11 with numpy, pandas, pyarrow, openpyxl. The HDF5 solve also
-requires scipy, h5py and the accompanying calculate_tce.py.
-"""
 import argparse
 from pathlib import Path
 
@@ -42,7 +30,6 @@ def read_wdi(path, regions):
 
 
 def induced_output(year, regions, q_dir, gloria):
-    """Current-price crop output by producer, crop sector and destination."""
     if q_dir:
         with np.load(q_dir / f"{year}.npz", allow_pickle=False) as h:
             if list(h["regs"].astype(str)) != list(regions):
@@ -57,7 +44,6 @@ def induced_output(year, regions, q_dir, gloria):
             labels = h["metadata/final_demand_label"].asstr()[:].reshape(164, 6)
             if any(f"({region})" not in v for region, row in zip(regions, labels) for v in row):
                 raise ValueError("Inconsistent final-demand column order.")
-            # Output = gross output times the destination shares in Equation 4.
             share = solve_shares(h, 164, 120)
             q = (share * h["x/data"][:].reshape(-1, 1)).reshape(164, 120, 164)[:, :14, :]
     if q.shape != (164, 14, 164) or not np.isfinite(q).all() or q.min() < -1e-9:
@@ -66,16 +52,13 @@ def induced_output(year, regions, q_dir, gloria):
 
 
 def factors(flow, area, output, price, gdp_pc, population, q=None):
-    """Producer × crop × destination. Domestic output enters the share denominators."""
     with np.errstate(invalid="ignore", divide="ignore"):
         price = price[:, None, None]
         intensity = np.where(output > 0, area * price / output, np.nan)
         if q is None:
-            # Figure 5 uses identifiable crop output and the additional GDP adjustment.
             intensity = np.where(intensity > 0, intensity, np.nan)
             real = flow / intensity
         else:
-            # Figure S4 includes positive output even when mapped gains are zero.
             real = q / price
         real = np.where(np.isfinite(real), real, 0.0)
         crop = real.sum(axis=0, keepdims=True)
@@ -87,7 +70,6 @@ def factors(flow, area, output, price, gdp_pc, population, q=None):
 def state(year, raw, regions, macro, prices, wdi, q_dir, gloria):
     rows = pd.MultiIndex.from_product([regions, SECTORS])
     folder = raw / str(year)
-    # Section3.4 stores the five-year benchmarks. The complete series is in Section3.2.
     if not (folder / "direct_accounts.csv").is_file():
         folder = raw.parents[1] / "Section3.2/Results" / str(year)
     df = pd.read_parquet(folder / "sector_transfer_ha.parquet").loc[rows, regions]
@@ -109,14 +91,12 @@ def state(year, raw, regions, macro, prices, wdi, q_dir, gloria):
         price = w.price.to_numpy(float)
         gdp_pc = w.gdp.to_numpy(float) / (1000 * population)
         q = induced_output(year, regions, q_dir, gloria)
-        # Area is in ha and monetary output in thousands of current USD.
         check = q * np.divide(area, output, out=np.zeros_like(area), where=output > 0)
         np.testing.assert_allclose(check, flow, atol=1e-6, rtol=1e-10)
     return flow, factors(flow, area, output, price, gdp_pc, population, q)
 
 
 def decompose(old, new):
-    """Log-mean weights, analytical zero limits and uncovered change by destination."""
     a, left = old
     b, right = new
     cross = ~np.eye(a.shape[0], dtype=bool)[:, None, :]
@@ -187,7 +167,6 @@ def summarize(df, step):
             or df.income.isna().any() or not np.isfinite(df[METRICS].to_numpy()).all()):
         raise ValueError("Incomplete or duplicate decomposition rows.")
     error = df[FACTORS + ["uncovered"]].sum(axis=1) - (df.end_ha - df.start_ha)
-    # The fixed-panel calculation retains the original 1e-5 ha closure tolerance.
     tolerance = 1e-5 if df["mode"].eq("D_WDI_common").all() else 1e-6
     np.testing.assert_allclose(error, 0, rtol=0, atol=tolerance)
     keys = ["step", "mode", "start", "end"]
@@ -202,7 +181,7 @@ def summarize(df, step):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, help="Project containing Section3.4/inputs")
     parser.add_argument("--step", type=int, choices=[1, 5, 20], default=5)
     parser.add_argument("--out", type=Path)

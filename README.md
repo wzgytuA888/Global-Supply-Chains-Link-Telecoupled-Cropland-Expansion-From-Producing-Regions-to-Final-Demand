@@ -1,4 +1,4 @@
-# Telecoupled cropland expansion
+# Global Supply Chains Link Telecoupled Cropland Expansion From Producing Regions to Final Demand
 
 Python scripts for attributing cropland expansion to final demand, measuring regional inequality and decomposing changes in cross-border footprints. The study covers 21 annual transitions, from 2000–2001 through 2020–2021. The year in a file name denotes the start of the transition.
 
